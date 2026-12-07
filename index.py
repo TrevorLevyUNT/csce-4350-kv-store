@@ -1,8 +1,8 @@
 """Custom in-memory key-value index without using Python's built-in dict."""
 
-from dataclasses import dataclass
 import time
-from typing import Any, List, Optional
+from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass
@@ -17,7 +17,7 @@ class CustomHash:
     """A hash map implemented with a list of HashField entries (no dict)."""
 
     def __init__(self) -> None:
-        self._fields: List[HashField] = []
+        self._fields: list[HashField] = []
 
     def set_field(self, field: str, value: str) -> int:
         """Set a field. Returns 1 if new, 0 if updated."""
@@ -28,14 +28,14 @@ class CustomHash:
         self._fields.append(HashField(field=field, value=value))
         return 1
 
-    def get_field(self, field: str) -> Optional[str]:
+    def get_field(self, field: str) -> str | None:
         """Retrieve a field's value, or None if not found."""
         for item in self._fields:
             if item.field == field:
                 return item.value
         return None
 
-    def get_all(self) -> List[HashField]:
+    def get_all(self) -> list[HashField]:
         """Return all field-value pairs."""
         return list(self._fields)
 
@@ -47,19 +47,19 @@ class Entry:
     key: str
     value: Any  # str, CustomHash, or List[str]
     entry_type: str  # "string", "hash", or "list"
-    expires_at: Optional[float] = None
+    expires_at: float | None = None
 
 
 class CustomIndex:
     """Linear-scan in-memory index enforcing last-write-wins and lazy TTL."""
 
     def __init__(self) -> None:
-        self._entries: List[Entry] = []
+        self._entries: list[Entry] = []
 
     def _is_expired(self, entry: Entry) -> bool:
         return entry.expires_at is not None and time.time() >= entry.expires_at
 
-    def _find_index(self, key: str) -> Optional[int]:
+    def _find_index(self, key: str) -> int | None:
         """Find a key's position, lazily removing it if expired."""
         for i, entry in enumerate(self._entries):
             if entry.key == key:
@@ -69,7 +69,7 @@ class CustomIndex:
                 return i
         return None
 
-    def get_entry(self, key: str) -> Optional[Entry]:
+    def get_entry(self, key: str) -> Entry | None:
         """Return the active Entry for a key, or None if missing/expired."""
         idx = self._find_index(key)
         return self._entries[idx] if idx is not None else None
@@ -79,7 +79,7 @@ class CustomIndex:
         key: str,
         value: Any,
         entry_type: str = "string",
-        expires_at: Optional[float] = None,
+        expires_at: float | None = None,
     ) -> None:
         """Insert or overwrite a key (last-write-wins)."""
         idx = self._find_index(key)
@@ -124,9 +124,9 @@ class CustomIndex:
         remaining = int(entry.expires_at - time.time())
         return max(0, remaining)
 
-    def range_keys(self, start: str, end: str) -> List[str]:
+    def range_keys(self, start: str, end: str) -> list[str]:
         """Return active keys in lexicographical range [start, end]."""
-        active_keys: List[str] = []
+        active_keys: list[str] = []
         # Iterate over a copy so we can safely remove expired entries
         for entry in list(self._entries):
             if self._is_expired(entry):

@@ -3,7 +3,6 @@
 import copy
 import shlex
 import time
-from typing import List, Optional
 
 from index import CustomHash, CustomIndex
 from storage import AppendOnlyStorage
@@ -16,8 +15,8 @@ class KVEngine:
         self.index = CustomIndex()
         self.storage = AppendOnlyStorage(db_path)
         self._in_transaction = False
-        self._tx_snapshot: Optional[CustomIndex] = None
-        self._tx_log: List[List[str]] = []
+        self._tx_snapshot: CustomIndex | None = None
+        self._tx_log: list[list[str]] = []
         self._replay_log()
 
     def _replay_log(self) -> None:
@@ -25,7 +24,7 @@ class KVEngine:
         for tokens in self.storage.load_commands():
             self._execute_tokens(tokens, persist=False)
 
-    def _record_write(self, tokens: List[str], persist: bool) -> None:
+    def _record_write(self, tokens: list[str], persist: bool) -> None:
         """Persist a write immediately, or buffer it if inside a transaction."""
         if not persist:
             return
@@ -34,7 +33,7 @@ class KVEngine:
         else:
             self.storage.append(tokens)
 
-    def execute_line(self, line: str) -> Optional[str]:
+    def execute_line(self, line: str) -> str | None:
         """Parse a raw CLI line and return the output string (or None on EXIT)."""
         stripped = line.strip()
         if not stripped:
@@ -47,7 +46,7 @@ class KVEngine:
             return ""
         return self._execute_tokens(tokens, persist=True)
 
-    def _execute_tokens(self, tokens: List[str], persist: bool) -> Optional[str]:
+    def _execute_tokens(self, tokens: list[str], persist: bool) -> str | None:
         cmd = tokens[0].upper()
         args = tokens[1:]
 
@@ -128,7 +127,7 @@ class KVEngine:
         if cmd == "MGET":
             if len(args) < 1:
                 return "ERR usage: MGET <k1> <k2> ..."
-            results: List[str] = []
+            results: list[str] = []
             for key in args:
                 entry = self.index.get_entry(key)
                 if entry is None or entry.entry_type != "string":
@@ -205,7 +204,7 @@ class KVEngine:
                 return ""
             if entry.entry_type != "hash":
                 return "ERR wrong type"
-            lines: List[str] = []
+            lines: list[str] = []
             for item in entry.value.get_all():
                 lines.append(f"{item.field} {item.value}")
             return "\n".join(lines)
@@ -217,7 +216,7 @@ class KVEngine:
             key, value = args[0], " ".join(args[1:])
             entry = self.index.get_entry(key)
             if entry is None:
-                lst: List[str] = [value]
+                lst: list[str] = [value]
                 self.index.set_entry(key, lst, entry_type="list")
                 new_len = 1
             elif entry.entry_type == "list":

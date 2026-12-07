@@ -2,7 +2,6 @@
 
 import json
 import os
-from typing import List
 
 
 class AppendOnlyStorage:
@@ -11,29 +10,28 @@ class AppendOnlyStorage:
     def __init__(self, filepath: str = "data.db") -> None:
         self.filepath = filepath
 
-    def append(self, tokens: List[str]) -> None:
+    def append(self, tokens: list[str]) -> None:
         """Append a single command to the log and flush it to disk immediately."""
         with open(self.filepath, "a", encoding="utf-8") as db_file:
             db_file.write(json.dumps(tokens) + "\n")
             db_file.flush()
             os.fsync(db_file.fileno())
 
-    def append_batch(self, commands: List[List[str]]) -> None:
+    def append_batch(self, commands: list[list[str]]) -> None:
         """Append multiple commands atomically (used for COMMIT) and fsync."""
         if not commands:
             return
         with open(self.filepath, "a", encoding="utf-8") as db_file:
-            for tokens in commands:
-                db_file.write(json.dumps(tokens) + "\n")
+            db_file.writelines(json.dumps(tokens) + "\n" for tokens in commands)
             db_file.flush()
             os.fsync(db_file.fileno())
 
-    def load_commands(self) -> List[List[str]]:
+    def load_commands(self) -> list[list[str]]:
         """Read all logged commands from disk for startup replay."""
         if not os.path.exists(self.filepath):
             return []
 
-        commands: List[List[str]] = []
+        commands: list[list[str]] = []
         with open(self.filepath, "r", encoding="utf-8") as db_file:
             for line in db_file:
                 stripped = line.strip()
