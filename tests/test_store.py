@@ -24,7 +24,7 @@ class TestKVStore(unittest.TestCase):
         self.assertEqual(self.engine.execute_line("GET a"), "1")
         self.assertEqual(self.engine.execute_line("SET a 2"), "OK")
         self.assertEqual(self.engine.execute_line("GET a"), "2")
-        self.assertEqual(self.engine.execute_line("GET missing"), "ERR key not found")
+        self.assertEqual(self.engine.execute_line("GET missing"), "")
 
     def test_persistence_across_restart(self) -> None:
         self.engine.execute_line("SET persist_key hello")
@@ -45,7 +45,7 @@ class TestKVStore(unittest.TestCase):
         self.assertEqual(self.engine.execute_line("EXISTS k"), "0")
         self.engine.execute_line("SET a 1")
         self.engine.execute_line("FLUSHDB")
-        self.assertEqual(self.engine.execute_line("GET a"), "ERR key not found")
+        self.assertEqual(self.engine.execute_line("GET a"), "")
 
     def test_mset_mget_and_range(self) -> None:
         self.engine.execute_line("MSET b 2 a 1 c 3")
@@ -57,7 +57,7 @@ class TestKVStore(unittest.TestCase):
         self.assertEqual(self.engine.execute_line("TTL temp"), "-1")
         self.assertEqual(self.engine.execute_line("EXPIRE temp 1"), "1")
         time.sleep(1.1)
-        self.assertEqual(self.engine.execute_line("GET temp"), "ERR key not found")
+        self.assertEqual(self.engine.execute_line("GET temp"), "")
         self.assertEqual(self.engine.execute_line("TTL temp"), "-2")
 
     def test_transactions_commit_and_abort(self) -> None:

@@ -125,13 +125,16 @@ class CustomIndex:
         return max(0, remaining)
 
     def range_keys(self, start: str, end: str) -> list[str]:
-        """Return active keys in lexicographical range [start, end]."""
+        """Return active keys in lexicographical range [start, end] ('' = unbounded)."""
         active_keys: list[str] = []
         # Iterate over a copy so we can safely remove expired entries
         for entry in list(self._entries):
             if self._is_expired(entry):
                 self._entries.remove(entry)
-            elif start <= entry.key <= end:
+                continue
+            lower_ok = start == "" or entry.key >= start
+            upper_ok = end == "" or entry.key <= end
+            if lower_ok and upper_ok:
                 active_keys.append(entry.key)
         active_keys.sort()
         return active_keys

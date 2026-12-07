@@ -9,11 +9,12 @@ def main() -> None:
     """Read commands from STDIN and print responses to STDOUT."""
     engine = KVEngine("data.db")
     for line in sys.stdin:
+        if not line.strip():
+            continue
         result = engine.execute_line(line)
         if result is None:
             break
-        if result != "":
-            print(result, flush=True)
+        print(result, flush=True)
 
 
 if __name__ == "__main__":

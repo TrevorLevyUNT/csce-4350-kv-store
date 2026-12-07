@@ -99,7 +99,7 @@ class KVEngine:
                 return "ERR usage: GET <key>"
             entry = self.index.get_entry(args[0])
             if entry is None:
-                return "ERR key not found"
+                return ""
             if entry.entry_type != "string":
                 return "ERR wrong type"
             return str(entry.value)
