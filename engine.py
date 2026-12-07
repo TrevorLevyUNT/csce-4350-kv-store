@@ -28,6 +28,7 @@ class KVEngine:
         """Persist a write immediately, or buffer it if inside a transaction."""
         if not persist:
             return
+        # Buffer writes in memory during a transaction; flush only on COMMIT
         if self._in_transaction:
             self._tx_log.append(tokens)
         else:
@@ -57,6 +58,7 @@ class KVEngine:
         if cmd == "BEGIN":
             if self._in_transaction:
                 return "ERR transaction already in progress"
+            # Snapshot the current index so ABORT can restore pre-transaction state
             self._in_transaction = True
             self._tx_snapshot = copy.deepcopy(self.index)
             self._tx_log = []
@@ -65,6 +67,7 @@ class KVEngine:
         if cmd == "COMMIT":
             if not self._in_transaction:
                 return "ERR no transaction in progress"
+            # Persist all buffered transaction writes atomically to data.db
             self.storage.append_batch(self._tx_log)
             self._in_transaction = False
             self._tx_snapshot = None
@@ -74,6 +77,7 @@ class KVEngine:
         if cmd == "ABORT":
             if not self._in_transaction:
                 return "ERR no transaction in progress"
+            # Roll back in-memory state to the snapshot taken at BEGIN
             if self._tx_snapshot is not None:
                 self.index = self._tx_snapshot
             self._in_transaction = False
@@ -95,7 +99,7 @@ class KVEngine:
                 return "ERR usage: GET <key>"
             entry = self.index.get_entry(args[0])
             if entry is None:
-                return "nil"
+                return "ERR key not found"
             if entry.entry_type != "string":
                 return "ERR wrong type"
             return str(entry.value)
@@ -144,6 +148,7 @@ class KVEngine:
                 seconds = float(args[1])
             except ValueError:
                 return "ERR invalid timeout"
+            # Store absolute Unix timestamp so TTL survives restarts
             expires_at = time.time() + seconds
             if self.index.set_expiration(args[0], expires_at):
                 self._record_write(["EXPIREAT", args[0], str(expires_at)], persist)
@@ -166,7 +171,8 @@ class KVEngine:
             if len(args) != 2:
                 return "ERR usage: RANGE <start> <end>"
             keys = self.index.range_keys(args[0], args[1])
-            return "\n".join(keys) if keys else ""
+            keys.append("END")
+            return "\n".join(keys)
 
         # --- Hashes ---
         if cmd == "HSET":
@@ -229,6 +235,21 @@ class KVEngine:
                 return "ERR wrong type"
             self._record_write([cmd, key, value], persist)
             return str(new_len)
+
+        if cmd in ("LPOP", "RPOP"):
+            if len(args) != 1:
+                return f"ERR usage: {cmd} <key>"
+            key = args[0]
+            entry = self.index.get_entry(key)
+            if entry is None:
+                return "nil"
+            if entry.entry_type != "list":
+                return "ERR wrong type"
+            if not entry.value:
+                return "nil"
+            popped = entry.value.pop(0) if cmd == "LPOP" else entry.value.pop()
+            self._record_write([cmd, key], persist)
+            return str(popped)
 
         if cmd == "LRANGE":
             if len(args) != 3:
